@@ -33,6 +33,15 @@ class HttpAsyncConnector(AsyncConnector):
         data = conn.send(request)
         await stream.write(data)
 
-        data = await stream.read()
+        data = await self._read_reply(stream)
         reply: http.ConnectReply = conn.receive(data)
         return reply
+
+    # noinspection PyMethodMayBeStatic
+    async def _read_reply(self, stream: AsyncSocketStream) -> bytes:
+        buf = bytearray()
+        while not buf.endswith(http.HEADER_TERMINATOR):
+            if len(buf) >= http.MAX_REPLY_SIZE:
+                raise http.ReplyError("Proxy response header too large")
+            buf.extend(await stream.read_exactly(1))
+        return bytes(buf)

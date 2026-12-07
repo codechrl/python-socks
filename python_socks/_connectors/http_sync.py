@@ -33,6 +33,15 @@ class HttpSyncConnector(SyncConnector):
         data = conn.send(request)
         stream.write(data)
 
-        data = stream.read()
+        data = self._read_reply(stream)
         reply: http.ConnectReply = conn.receive(data)
         return reply
+
+    # noinspection PyMethodMayBeStatic
+    def _read_reply(self, stream: SyncSocketStream) -> bytes:
+        buf = bytearray()
+        while not buf.endswith(http.HEADER_TERMINATOR):
+            if len(buf) >= http.MAX_REPLY_SIZE:
+                raise http.ReplyError("Proxy response header too large")
+            buf.extend(stream.read_exactly(1))
+        return bytes(buf)
